@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+monitor/config.json
+monitor/dashboard-auth.env
+monitor/dashboard.token
+monitor/telegram.env
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+reports/

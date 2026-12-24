@@ -1,0 +1,12 @@
+[Unit]
+Description=Alderson daily SOC report timer
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*-*-* 02:00:00
+AccuracySec=1min
+Persistent=true
+Unit=alderson-daily-report.service
+
+[Install]
+WantedBy=timers.target

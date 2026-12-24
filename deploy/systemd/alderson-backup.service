@@ -1,0 +1,18 @@
+[Unit]
+Description=Alderson SQLite backup
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/alderson/monitor
+ExecStart=/opt/alderson/venv/bin/python /opt/alderson/monitor/backup.py --db /var/lib/alderson/alderson.db --out-dir /var/backups/alderson --keep 14
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/alderson /var/backups/alderson
+TimeoutStartSec=300

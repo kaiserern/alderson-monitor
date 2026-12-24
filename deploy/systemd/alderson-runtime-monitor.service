@@ -1,0 +1,25 @@
+[Unit]
+Description=Alderson runtime process monitor
+After=local-fs.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/alderson/monitor
+ExecStart=/opt/alderson/venv/bin/python /opt/alderson/monitor/telemetry_runtime.py --log /var/log/soc-telemetry/runtime.log
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/log/soc-telemetry
+MemoryHigh=48M
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target

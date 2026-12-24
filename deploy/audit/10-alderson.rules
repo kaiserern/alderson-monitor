@@ -1,0 +1,47 @@
+-D
+-b 8192
+--backlog_wait_time 60000
+-f 1
+
+# Identity and authentication material
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/sudoers -p wa -k privilege
+-w /etc/sudoers.d/ -p wa -k privilege
+-w /etc/ssh/sshd_config -p wa -k ssh_config
+-w /root/.ssh/ -p wa -k ssh_keys
+
+# Persistence and boot paths
+-w /etc/crontab -p wa -k persistence
+-w /etc/cron.d/ -p wa -k persistence
+-w /etc/cron.daily/ -p wa -k persistence
+-w /var/spool/cron/ -p wa -k persistence
+-w /etc/systemd/system/ -p wa -k persistence
+-w /etc/rc.local -p wa -k persistence
+-w /etc/ld.so.preload -p wa -k persistence
+-w /etc/ld.so.conf.d/ -p wa -k persistence
+-w /usr/local/bin/ -p wa -k persistence
+
+# Service and security-tool configuration
+-w /etc/nginx/ -p wa -k web_config
+# Alderson config/code files (not the whole tree; avoids runtime pycache noise)
+-w /opt/alderson/monitor/config.json -p wa -k alderson_config
+-w /opt/alderson/monitor/telegram.env -p wa -k alderson_config
+-w /opt/alderson/monitor/collector.py -p wa -k alderson_config
+-w /opt/alderson/monitor/common.py -p wa -k alderson_config
+-w /opt/alderson/monitor/dashboard.py -p wa -k alderson_config
+-w /opt/alderson/monitor/db.py -p wa -k alderson_config
+-w /opt/alderson/monitor/ingest.py -p wa -k alderson_config
+-w /opt/alderson/monitor/scorer.py -p wa -k alderson_config
+-w /opt/alderson/monitor/soc.py -p wa -k alderson_config
+-w /opt/alderson/monitor/telegram_sender.py -p wa -k alderson_config
+-w /opt/alderson/monitor/static/index.html -p wa -k alderson_config
+
+# Kernel / memory / privilege escalation
+-a always,exit -F arch=b64 -S init_module -S finit_module -S delete_module -k module_load
+-a always,exit -F arch=b64 -S ptrace -k ptrace
+-a always,exit -F arch=b64 -S bpf -F auid>=1000 -F auid!=-1 -k bpf
+-a always,exit -F arch=b64 -S setuid -S setgid -S setreuid -S setregid -F auid>=1000 -F auid!=unset -k privilege_change
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=unset -k root_exec

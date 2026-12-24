@@ -1,0 +1,12 @@
+[Unit]
+Description=Alderson SQLite backup timer
+
+[Timer]
+OnBootSec=2min
+OnCalendar=*-*-* 02:30:00
+AccuracySec=1min
+Persistent=true
+Unit=alderson-backup.service
+
+[Install]
+WantedBy=timers.target

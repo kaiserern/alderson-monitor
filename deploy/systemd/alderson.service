@@ -1,0 +1,22 @@
+[Unit]
+Description=Alderson ONNX security sidecar
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nobody
+Group=nogroup
+WorkingDirectory=/opt/alderson
+ExecStart=/opt/alderson/venv/bin/alderson-serve --bundle /opt/alderson/models/alderson/onnx --host 127.0.0.1 --port 8097 --threads 2
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryHigh=512M
+MemoryMax=1024M
+
+[Install]
+WantedBy=multi-user.target

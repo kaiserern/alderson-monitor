@@ -1,0 +1,21 @@
+[Unit]
+Description=Alderson Trivy vulnerability scan
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/alderson/monitor
+Environment=TRIVY_CACHE_DIR=/var/cache/trivy-alderson
+ExecStart=/opt/alderson/venv/bin/python /opt/alderson/monitor/telemetry_vuln.py --target /opt/alderson/monitor --log /var/log/soc-telemetry/vuln.log
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/alderson /var/log/soc-telemetry /var/cache/trivy-alderson
+TimeoutStartSec=600
+MemoryHigh=256M
+MemoryMax=512M

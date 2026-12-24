@@ -1,0 +1,22 @@
+[Unit]
+Description=Alderson watchdog (coverage drift + dead-man switch)
+After=network-online.target alderson-collector.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/alderson/monitor
+ExecStart=/opt/alderson/venv/bin/python /opt/alderson/monitor/watchdog.py --config /opt/alderson/monitor/config.json
+Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/alderson
+TimeoutStartSec=120
+MemoryHigh=128M
+MemoryMax=192M

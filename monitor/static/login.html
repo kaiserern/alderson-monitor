@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alderson · Login</title>
+<style>
+:root{
+  --bg:#080a0d; --panel:#0f1318; --line:rgba(255,255,255,.085);
+  --text:#e8edf0; --muted:#98a7ae; --dim:#6f7f87; --volt:#bdfe0a;
+  --danger:#ee6d6d;
+  --sans:"Inter","IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+body{display:grid;place-items:center;padding:24px;background:
+  radial-gradient(700px 400px at 50% 0%,rgba(189,254,10,.055),transparent 62%),
+  radial-gradient(600px 360px at 85% 100%,rgba(128,183,242,.035),transparent 65%);}
+.card{width:100%;max-width:390px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:26px 26px 24px;box-shadow:0 24px 80px rgba(0,0,0,.35)}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:24px}
+.mark{width:9px;height:9px;border-radius:50%;background:var(--volt);box-shadow:0 0 14px rgba(189,254,10,.45)}
+.brand-name{font-family:var(--mono);font-size:12px;letter-spacing:.16em;font-weight:600}
+.brand-sub{font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.06em}
+h1{margin:0 0 7px;font-size:25px;letter-spacing:-.035em;line-height:1.1;font-weight:650}
+.lead{margin:0 0 22px;color:var(--muted);font-size:13px}
+.error{margin:0 0 15px;padding:9px 11px;border:1px solid rgba(238,109,109,.4);background:rgba(238,109,109,.08);border-radius:7px;color:#ffc7c7;font-size:12px}
+label{display:block;margin:0 0 6px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+input[type=text],input[type=password]{width:100%;background:#0a0e12;border:1px solid var(--line);border-radius:7px;padding:11px 12px;color:var(--text);outline:none;font-size:13px;margin-bottom:14px}
+input[type=text]:focus,input[type=password]:focus{border-color:rgba(189,254,10,.42);box-shadow:0 0 0 3px rgba(189,254,10,.06)}
+button{width:100%;border:0;border-radius:7px;padding:11px 12px;background:var(--volt);color:#080a0d;font-weight:650;font-size:13px;cursor:pointer;margin-top:5px}
+button:hover{filter:brightness(1.05)}
+.foot{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-family:var(--mono);font-size:10.5px;color:var(--dim);line-height:1.6}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="brand">
+    <span class="mark"></span>
+    <span class="brand-name">ALDERSON</span>
+    <span class="brand-sub">/ SOC ACCESS</span>
+  </div>
+  <h1>Masuk ke dashboard.</h1>
+  <p class="lead">Sesi login operator untuk sensor host dan alur tindak lanjut alert.</p>
+  <div class="error" id="loginError" {{ERROR_STYLE}}>{{ERROR}}</div>
+  <form method="post" action="/login" autocomplete="off">
+    <input type="hidden" name="next" id="nextInput" value="/">
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" required autofocus autocapitalize="none" spellcheck="false" maxlength="64">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" required maxlength="256">
+    <button type="submit">Masuk</button>
+  </form>
+  <div class="foot">Cookie sesi HttpOnly, Secure, SameSite=Strict · rate limit login 5 percobaan / 5 menit · logout semua sesi tersedia di dalam dashboard.</div>
+</main>
+<script>
+(function(){
+  const next = new URLSearchParams(location.search).get('next') || '/';
+  const input = document.getElementById('nextInput');
+  if(next.startsWith('/') && !next.startsWith('//')) input.value = next;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+[Unit]
+Description=Alderson VM sensor dashboard
+After=network-online.target alderson-collector.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nobody
+Group=nogroup
+WorkingDirectory=/opt/alderson/monitor
+ExecStart=/opt/alderson/venv/bin/python /opt/alderson/monitor/dashboard.py --config /opt/alderson/monitor/config.json --host 127.0.0.1 --port 8098
+Restart=always
+RestartSec=4
+Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+MemoryHigh=128M
+MemoryMax=192M
+
+[Install]
+WantedBy=multi-user.target

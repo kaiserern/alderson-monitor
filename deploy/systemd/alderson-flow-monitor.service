@@ -1,0 +1,26 @@
+[Unit]
+Description=Alderson eBPF outbound flow monitor
+After=local-fs.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/alderson/monitor
+ExecStart=/opt/alderson/venv/bin/python /opt/alderson/monitor/telemetry_flow.py --log /var/log/soc-telemetry/ids.log --bt-script /run/alderson-flow.bt
+Restart=always
+RestartSec=4
+Environment=PYTHONUNBUFFERED=1
+LimitMEMLOCK=infinity
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/log/soc-telemetry /run
+MemoryHigh=96M
+MemoryMax=192M
+
+[Install]
+WantedBy=multi-user.target

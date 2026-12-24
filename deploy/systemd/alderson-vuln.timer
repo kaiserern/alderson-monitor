@@ -1,0 +1,12 @@
+[Unit]
+Description=Alderson Trivy vulnerability scan timer
+
+[Timer]
+OnBootSec=10min
+OnCalendar=Sun *-*-* 03:30:00
+AccuracySec=5min
+Persistent=true
+Unit=alderson-vuln.service
+
+[Install]
+WantedBy=timers.target

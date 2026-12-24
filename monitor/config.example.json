@@ -1,0 +1,115 @@
+{
+  "sidecar_url": "http://127.0.0.1:8097",
+  "db_path": "/var/lib/alderson/alderson.db",
+  "state_path": "/var/lib/alderson/state.json",
+  "tenant": "vm",
+  "alert_tiers": [
+    "incident_page",
+    "auto_block"
+  ],
+  "alert_security_only": true,
+  "cooldown_sec": 600,
+  "max_alerts_per_min": 8,
+  "telegram_env": "/opt/alderson/monitor/telegram.env",
+  "telegram_chat": "",
+  "dashboard_auth_env": "/opt/alderson/monitor/dashboard-auth.env",
+  "dashboard_index": "/opt/alderson/monitor/static/index.html",
+  "dashboard_login": "/opt/alderson/monitor/static/login.html",
+  "response": {
+    "enabled": true,
+    "dry_run": true,
+    "default_ttl_sec": 300,
+    "max_ttl_sec": 3600,
+    "whitelist": []
+  },
+  "ioc": {
+    "enabled": true,
+    "file": "/var/lib/alderson/ioc.json",
+    "refresh_sec": 21600,
+    "timeout_sec": 20,
+    "feeds": [
+      {
+        "name": "feodo",
+        "url": "https://feodotracker.abuse.ch/downloads/ipblocklist.txt"
+      },
+      {
+        "name": "blocklistde",
+        "url": "https://blocklist.de/lists/all.txt"
+      },
+      {
+        "name": "maltrail",
+        "url": "https://raw.githubusercontent.com/stamparm/maltrail/master/static/malicious_ips.txt"
+      }
+    ]
+  },
+  "alert_allowlist": {
+    "syntax_evidence": [],
+    "raw_regex": []
+  },
+  "watchdog": {
+    "interval_sec": 60,
+    "heartbeat_max_age_sec": 30,
+    "queue_raw_max": 1000,
+    "queue_scored_max": 1000,
+    "queue_results_max": 500,
+    "sidecar_errors_delta": 5,
+    "backup_max_age_sec": 129600,
+    "cooldown_sec": 1800
+  },
+  "backfill": {
+    "journald": 30,
+    "file": 6,
+    "hermes": 8,
+    "docker": 3,
+    "app": 6
+  },
+  "exclude_units": [
+    "alderson.service",
+    "alderson-collector.service",
+    "alderson-dashboard.service",
+    "alderson-flow-monitor.service",
+    "alderson-runtime-monitor.service"
+  ],
+  "file_globs": [
+    "/var/log/*.log",
+    "/var/log/nginx/*.log",
+    "/var/log/grafana/*.log",
+    "/var/log/apt/*.log",
+    "/var/log/unattended-upgrades/*.log",
+    "/var/log/postgresql/*.log",
+    "/var/log/audit/*.log",
+    "/var/log/soc-telemetry/*.log"
+  ],
+  "hermes_files": [
+    "/root/.hermes/logs/*.log",
+    "/root/.hermes/profiles/*/logs/*.log"
+  ],
+  "include_docker": true,
+  "discover_active_logs": true,
+  "active_log_skip_paths": [
+    "/var/log/syslog",
+    "/var/log/messages",
+    "/var/log/daemon.log"
+  ],
+  "active_log_skip_substrings": [
+    "/.hermes/cache/",
+    "/browser-harness/",
+    "/browser_harness/",
+    "/t3/userdata/server-browser",
+    "/openbot/.config/",
+    "/.npm/_logs/",
+    "/leveldb",
+    "/Session Storage/",
+    "/Local Storage/",
+    "/shared_proto_db/",
+    "/IndexedDB/",
+    "/Service Worker/",
+    "/Sync Data/",
+    "/.config/",
+    "/.cache/",
+    "/var/log/alderson",
+    "/opt/alderson/",
+    "/callfare-remotion/node_modules/"
+  ],
+  "event_retention_rows": 20000
+}
