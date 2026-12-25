@@ -122,6 +122,74 @@ CORR_ACTION = {
     "persistence_followup": "Isolasi host jika perlu, hentikan proses, review file cron/systemd/ld.so yang berubah, dan bersihkan persistence.",
 }
 
+TIER_PLAIN = {
+    "watch": "hanya dicatat, belum dianggap serius",
+    "verify": "perlu dicek manual",
+    "incident_page": "dianggap insiden serius dan langsung muncul di halaman insiden",
+    "auto_block": "dianggap berbahaya dan layak langsung diblokir",
+}
+
+AUDIT_PLAIN = {
+    "identity": "File akun dan password sistem (passwd/shadow/group) berubah.",
+    "privilege": "Aturan sudo (siapa yang boleh jadi root) berubah.",
+    "ssh_config": "Konfigurasi server SSH berubah.",
+    "ssh_keys": "Daftar kunci SSH yang boleh login (authorized_keys) berubah.",
+    "persistence": "File yang dipakai agar program jalan lagi setelah reboot (cron/systemd/ld.so) berubah atau dibuka.",
+    "web_config": "Konfigurasi web server berubah.",
+    "alderson_config": "Konfigurasi tool monitoring Alderson berubah.",
+    "module_load": "Kernel module (driver) dimuat atau dilepas.",
+    "ptrace": "Satu proses mengendalikan proses lain lewat ptrace.",
+    "bpf": "Ada program BPF yang dimuat ke atau dilepas dari kernel.",
+    "privilege_change": "Sebuah proses berpindah UID/GID (hak akses).",
+    "root_exec": "Ada perintah yang dijalankan dengan hak root.",
+    "audit_rules": "Aturan auditd ditambah atau dihapus (menentukan apa yang tercatat).",
+}
+
+ATTACK_PLAIN = {
+    "sqli": "Upaya menyisipkan perintah SQL lewat input web supaya database membaca atau mengubah data yang seharusnya tidak bisa diakses.",
+    "xss": "Upaya menyisipkan script ke halaman web supaya dijalankan browser pengguna lain.",
+    "cmdi": "Upaya memaksa server menjalankan perintah sistem operasi lewat input yang tidak divalidasi (potensi ambil alih server).",
+    "lfi": "Upaya membuat web server membuka file di luar folder situs, misalnya lewat '..' di URL atau path file sistem.",
+    "ssti_jndi": "Upaya menyisipkan ekspresi template atau lookup JNDI supaya server mengeksekusi kode.",
+    "xxe": "Upaya menyisipkan entitas XML untuk memaksa parser membuka file lokal atau mengakses alamat internal.",
+    "ssrf": "Upaya membuat server mengirim request ke alamat internal/metadata cloud yang seharusnya tidak terjangkau dari luar.",
+}
+
+CATEGORY_PLAIN = {
+    "runtime": "Program di host menjalankan proses yang tidak biasa (misalnya shell, downloader, atau payload lanjutan).",
+    "ids": "Traffic jaringan di host cocok dengan pola/signature serangan yang dikenal IDS.",
+    "vulnerability": "Ada paket/software versi rentan (punya nomor CVE, yaitu catatan celah keamanan yang sudah dipublikasikan).",
+    "integrity": "File yang dipantau berubah di luar perubahan yang disengaja.",
+    "fail2ban": "fail2ban (penjaga login) mendeteksi percobaan tebak password berulang lalu mem-ban IP pelakunya.",
+    "firewall": "Firewall menolak koneksi masuk; biasanya karena ada yang mencoba port yang tidak dibuka.",
+    "auth": "Ada aktivitas login/autentikasi yang tidak biasa (gagal berulang, user tak dikenal, atau login dari tempat aneh).",
+    "kernel": "Ada kejadian di kernel (level terendah sistem operasi) yang tidak biasa.",
+    "http": "Ada request web berisiko tinggi yang cocok dengan pola serangan.",
+}
+
+GLOSSARY = {
+    "ioc": ("IoC (indicator of compromise)", "tanda serangan yang sudah dikenal: alamat IP, domain, URL, atau hash file yang tercatat dipakai menyerang."),
+    "threat_intel": ("Threat-intel", "daftar/feed berisi IoC dari sumber riset keamanan, dipakai untuk mencocokkan aktivitas di server ini."),
+    "waf": ("WAF (web application firewall)", "filter yang memeriksa request web (URL, parameter) dan menandai pola serangan."),
+    "ids": ("IDS (intrusion detection system)", "sensor yang membandingkan traffic jaringan dengan daftar pola serangan."),
+    "cve": ("CVE", "nomor resmi untuk celah keamanan yang sudah dipublikasikan, misalnya CVE-2025-1234."),
+    "lsm": ("LSM (Linux Security Module)", "lapisan pengaman di dalam kernel yang bisa menolak aksi tertentu seperti memuat kode atau mengubah file kritis."),
+    "ebpf": ("eBPF", "program kecil yang berjalan di dalam kernel untuk memantau atau menahan aktivitas sistem."),
+    "shirudo": ("Shirudo", "platform keamanan berbasis eBPF yang memeriksa image dan upatch kernel dengan tanda tangan digital."),
+    "upatch": ("Upatch", "patch kernel bertanda tangan yang diverifikasi shirudo sebelum dimuat."),
+    "auditd": ("auditd", "perekam aktivitas kernel Linux (syscall): mencatat file apa dibuka, perintah apa dijalankan, oleh proses/user mana."),
+    "syscall": ("Syscall", "permintaan program ke kernel Linux untuk membuka file, menjalankan proses, membuka koneksi, dan sejenisnya."),
+    "ptrace": ("Ptrace", "mekanisme Linux yang memungkinkan satu proses membaca atau mengubah proses lain (dipakai debugger, juga penyadap)."),
+    "bpf": ("BPF", "program yang dimuat ke kernel; bisa untuk observasi sah atau untuk menyembunyikan aktivitas."),
+    "module_load": ("Kernel module", "kode/driver yang dimuat ke kernel; modul tak dikenal bisa berarti rootkit."),
+    "persistence": ("Persistence", "cara agar program tetap jalan setelah reboot: cron, systemd service, atau ld.so."),
+    "ssh": ("SSH", "cara masuk remote ke server lewat terminal terenkripsi."),
+    "bruteforce": ("Brute-force", "menebak password berulang kali secara otomatis sampai berhasil."),
+    "loopback": ("127.0.0.1 (loopback)", "alamat server itu sendiri; request dari sini berasal dari proses di host yang sama, bukan dari internet."),
+    "integrity": ("Integrity file", "pemantauan perubahan file penting (konfigurasi, biner) yang seharusnya tetap sama."),
+    "score": ("Skor model", "penilaian model Alderson; makin tinggi makin mencurigakan (incident_page butuh minimal 2.0)."),
+}
+
 SYNTAX_IMPACT = {
     "sqli": "Upaya membaca atau memanipulasi database melalui input yang tidak divalidasi.",
     "xss": "Upaya menjalankan script di browser pengguna (reflected/stored XSS).",
@@ -253,12 +321,14 @@ def _service_label(payload: dict, raw: str) -> str:
     source = str(payload.get("source") or "unknown")
     if source == "correlation" or payload.get("category") == "correlation":
         return "Alderson correlation engine"
+    if source == "ioc" or payload.get("category") == "ioc":
+        return "pencocokan daftar threat-intel (IoC)"
     if "shirudo" in source:
         return "kernel LSM (shirudo)"
     if source.startswith("docker:"):
         return f"container {source.split(':', 1)[1]}"
     if source.startswith("app:"):
-        return source.split(":", 1)[1]
+        return f"log aplikasi {source.split(':', 1)[1]}"
     if source.startswith("nginx"):
         return "nginx (host reverse proxy)"
     if source.startswith("hermes:"):
@@ -344,7 +414,9 @@ def _title(payload: dict, http: dict) -> str:
         rule = syntax.split(":", 1)[1]
         return CORR_TITLES.get(rule, f"Korelasi multi-stage: {rule}")
     if syntax.startswith("ioc:"):
-        return "IOC cocok dengan threat intel"
+        data = _telemetry_json(str(payload.get("raw") or ""))
+        kind = str(data.get("indicator_type") or "indikator")
+        return f"{kind.upper()} terdeteksi di daftar ancaman (IoC)"
     if syntax.startswith(("runtime:", "ids:", "vulnerability:", "integrity:")):
         category = str(payload.get("category") or "service")
         if category == "runtime":
@@ -395,20 +467,22 @@ def _title(payload: dict, http: dict) -> str:
     source = str(payload.get("source") or "")
     tier = str(payload.get("tier") or "")
     if category == "fail2ban":
-        return "fail2ban: percobaan brute-force terdeteksi"
+        return "fail2ban: percobaan tebak password berulang terdeteksi"
     if category == "firewall":
-        return "Firewall connection blocked"
+        return "Koneksi masuk diblokir firewall"
     if category == "auth":
-        return "Suspicious authentication activity"
+        return "Aktivitas login/autentikasi mencurigakan"
     if category == "http":
-        return "High-risk HTTP request"
+        return "Request web berisiko tinggi"
     if source.startswith("docker:"):
-        return "Anomalous container behaviour"
+        return "Perilaku container tidak normal"
     if category == "kernel":
-        return "Anomalous kernel activity"
+        return "Aktivitas kernel tidak normal"
     if tier == "auto_block":
-        return "Automatic block decision"
-    return "Security anomaly (" + CATEGORY_LABELS.get(category, category) + ")"
+        return "Keputusan blokir otomatis"
+    if category == "ioc":
+        return "Koneksi/aktivitas dari alamat di daftar berbahaya (IoC)"
+    return "Anomali keamanan (" + CATEGORY_LABELS.get(category, category) + ")"
 
 
 def _observed(payload: dict, raw: str, http: dict) -> dict:
@@ -431,6 +505,30 @@ def _observed(payload: dict, raw: str, http: dict) -> dict:
             "actor": actor,
             "target": f"{http['method']} {_short(http['target'], 180)}",
             "status": state,
+        }
+    if payload.get("category") == "ioc":
+        data = _telemetry_json(raw)
+        indicator = str(data.get("indicator") or actor)
+        kind = str(data.get("indicator_type") or "indikator")
+        event_value = data.get("event")
+        event = event_value if isinstance(event_value, dict) else {}
+        detail = str(event.get("status") or "")
+        status = f"Indikator {indicator} ({kind}) cocok dengan daftar ancaman {data.get('feed') or 'threat-intel'}; ini tanda untuk diperiksa, bukan bukti server berhasil ditembus."
+        if "[preauth]" in detail or "Received disconnect" in detail:
+            status += " Log SSH menunjukkan koneksi terputus sebelum autentikasi selesai; belum ada bukti login berhasil."
+        elif detail:
+            status += f" Catatan event asal: {_short(detail, 180)}"
+        return {"actor": indicator, "target": f"{kind} {indicator}", "status": status}
+
+    nginx_request = re.search(r'"(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+([^"\s]+)\s+HTTP/[0-9.]+"', raw, re.I)
+    if nginx_request and ("access forbidden" in raw.lower() or "denied by rule" in raw.lower()):
+        method, target = nginx_request.group(1).upper(), nginx_request.group(2)
+        status = "Nginx menolak request ini sebelum membuka file (access forbidden). Log yang tersedia menunjukkan penolakan, bukan bukti file berhasil dibaca."
+        client = re.search(r"\bclient:\s*([0-9a-fA-F:.]+)", raw)
+        return {
+            "actor": client.group(1) if client else actor,
+            "target": f"{method} {_short(target, 180)}",
+            "status": status,
         }
     if payload.get("category") == "audit" or str(payload.get("source") or "").startswith(
         "file:audit"
@@ -605,7 +703,16 @@ def _impact(payload: dict, http: dict) -> str:
         rule = syntax.split(":", 1)[1] if ":" in syntax else ""
         return CORR_IMPACT.get(rule, "Beberapa sinyal berurutan membentuk indikasi aktivitas multi-stage.")
     if prefix == "ioc":
-        return "Aktor atau domain yang muncul cocok dengan daftar threat-intel; perlu verifikasi apakah koneksi/request berhasil."
+        data = _telemetry_json(str(payload.get("raw") or ""))
+        event_value = data.get("event")
+        event = event_value if isinstance(event_value, dict) else {}
+        indicator = str(data.get("indicator") or payload.get("entity_id") or "alamat")
+        feed = str(data.get("feed") or "daftar ancaman")
+        detail = str(event.get("status") or "")
+        result = f"Indikator {indicator} cocok dengan {feed}. Ini berarti alamat/indikator pernah tercatat dalam daftar ancaman; belum membuktikan server berhasil ditembus."
+        if detail:
+            result += f" Event asal: {_short(detail, 180)}"
+        return result
     if prefix in SYNTAX_IMPACT:
         base = SYNTAX_IMPACT[prefix]
         if http:

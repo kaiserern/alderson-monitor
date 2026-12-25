@@ -42,27 +42,33 @@ def _fact(label: str, value) -> str:
 def format_alert(payload: dict) -> str:
     """Return a compact Telegram HTML alert (parse_mode=HTML)."""
     soc = describe_alert(payload)
+    tier_name = {"watch": "Pantau", "verify": "Perlu verifikasi", "incident_page": "Insiden", "auto_block": "Blokir otomatis"}.get(str(soc["tier"]), soc["tier"])
     lines = [f"<b>[{_esc(soc['severity'])}] {_esc(soc['title'])}</b>"]
-    if soc.get("syntax"):
-        lines.append(f"<i>{_esc(soc['syntax'])}</i>")
     lines += [
         "",
-        _fact("Pelaku", soc["actor"]),
-        _fact("Aset", soc["service"]),
-        _fact("Target", _clip(soc["target"], 140)),
+        _fact("Sumber aktivitas", soc["actor"]),
+        _fact("Komponen pencatat", soc["service"]),
+        _fact("Yang dituju/terdampak", _clip(soc["target"], 140)),
         _fact("Waktu", soc["time_wib"]),
-        _fact("Host", soc["host"]),
+        _fact("Tingkat respons", tier_name),
         "",
-        "<b>Status</b>",
-        _esc(soc["status"]),
+        "<b>Penjelasan singkat</b>",
+    ]
+    lines.extend("• " + _esc(item) for item in _plain_context(soc, payload))
+    lines += [
         "",
-        "<b>Dampak</b>",
+        "<b>Yang teramati</b>",
+        _esc(_clip(soc.get("what") or soc["status"], 420)),
+        "",
+        "<b>Dampak yang mungkin</b>",
         _esc(soc["impact"]),
         "",
-        "<b>Tindakan</b>",
+        "<b>Langkah yang disarankan</b>",
         _esc(soc["action"]),
         "",
     ]
+    if soc.get("is_ioc"):
+        lines += ["<i>Cocok dengan daftar IoC bukan bukti server berhasil ditembus.</i>", ""]
     if soc.get("is_audit"):
         lines.append(f"<b>Skor</b> · aturan auditd · keyakinan {_esc(soc['confidence'])}")
     else:
@@ -89,21 +95,106 @@ def format_alert(payload: dict) -> str:
 def format_alert_plain(payload: dict) -> str:
     """Plain-text fallback if Telegram rejects HTML parsing."""
     soc = describe_alert(payload)
+    tier_name = {"watch": "Pantau", "verify": "Perlu verifikasi", "incident_page": "Insiden", "auto_block": "Blokir otomatis"}.get(str(soc["tier"]), soc["tier"])
     lines = [
         f"[{soc['severity']}] {soc['title']}",
-        f"Pelaku: {soc['actor']}",
-        f"Aset: {soc['service']}",
-        f"Target: {soc['target']}",
+        f"Sumber aktivitas: {soc['actor']}",
+        f"Komponen pencatat: {soc['service']}",
+        f"Yang dituju/terdampak: {soc['target']}",
         f"Waktu: {soc['time_wib']}",
-        f"Host: {soc['host']}",
+        f"Tingkat respons: {tier_name}",
         "",
-        f"Status: {soc['status']}",
-        f"Dampak: {soc['impact']}",
-        f"Tindakan: {soc['action']}",
-        f"Keyakinan: {soc['confidence']}",
-        f"Sumber: {payload.get('source', '-')} / {payload.get('surface', '-')}",
+        "Penjelasan singkat:",
+        *[f"- {item}" for item in _plain_context(soc, payload)],
+        f"Yang teramati: {soc.get('what') or soc['status']}",
+        f"Dampak yang mungkin: {soc['impact']}",
+        f"Langkah yang disarankan: {soc['action']}",
+        "Catatan: kecocokan/pola deteksi bukan otomatis bukti serangan berhasil.",
+        f"Sumber teknis: {payload.get('source', '-')} / {payload.get('surface', '-')}",
     ]
     return "\n".join(lines)[:3900]
+
+
+PLAIN_TERMS = {
+    "ioc": "IoC = indikator kompromi: IP/domain/URL/hash yang tercatat dalam daftar ancaman; kecocokan bukan bukti server berhasil ditembus.",
+    "threat_intel": "Threat-intel = daftar indikator ancaman dari sumber riset keamanan.",
+    "ids": "IDS = sensor yang mencocokkan traffic jaringan dengan pola serangan yang dikenal.",
+    "auditd": "auditd = pencatat aktivitas Linux, termasuk perubahan file dan perintah yang dijalankan.",
+    "lsm": "LSM = lapisan pengaman di kernel Linux yang dapat menolak aksi berisiko.",
+    "ebpf": "eBPF = program kecil di kernel untuk memantau atau membatasi aktivitas sistem.",
+    "upatch": "Upatch = patch kernel bertanda tangan digital yang Shirudo verifikasi sebelum dimuat.",
+    "loopback": "127.0.0.1 adalah alamat server itu sendiri; request dengan sumber ini berasal dari proses lokal, bukan langsung dari internet.",
+    "integrity": "Integritas file = pemeriksaan apakah file penting berubah dari baseline yang diharapkan.",
+    "score": "Skor event/entity adalah nilai internal model Alderson, bukan persentase atau probabilitas kejadian benar.",
+}
+
+ATTACK_EXPLANATIONS = {
+    "sqli": "SQL injection: input web mencoba menyisipkan perintah database untuk membaca/mengubah data.",
+    "xss": "XSS: input mencoba menyisipkan script yang dapat berjalan di browser pengguna.",
+    "cmdi": "Command injection: input mencoba membuat server menjalankan perintah sistem operasi.",
+    "lfi": "Path traversal/LFI: request mencoba membuat server membuka file internal atau keluar dari folder situs.",
+    "ssti_jndi": "SSTI/JNDI: input mencoba mengeksploitasi template/lookup agar server menjalankan aksi atau kode.",
+    "xxe": "XXE: XML yang dibuat khusus mencoba membuat server membaca file lokal atau mengakses alamat internal.",
+    "ssrf": "SSRF: request mencoba memakai server untuk mengakses alamat internal/metadata cloud.",
+}
+
+
+def _plain_context(soc: dict, payload: dict) -> list[str]:
+    """Return only relevant plain-language explanations for this alert."""
+    tier = str(soc.get("tier") or "")
+    category = str(soc.get("category") or "")
+    syntax = str(soc.get("syntax") or "")
+    prefix = syntax.split(":", 1)[0] if syntax else ""
+    explanations = []
+    tier_text = {
+        "watch": "Watch: dicatat untuk dipantau; belum berarti insiden terkonfirmasi.",
+        "verify": "Verify: perlu diperiksa operator.",
+        "incident_page": "Incident page: Alderson menaikkan ini sebagai alert insiden karena aturan deteksi cocok; ini bukan bukti otomatis bahwa serangan berhasil.",
+        "auto_block": "Auto-block: alert masuk jalur blokir otomatis; cek Status dan log untuk memastikan tindakan blokir benar-benar terjadi.",
+    }.get(tier)
+    if tier_text:
+        explanations.append(tier_text)
+    if prefix in ATTACK_EXPLANATIONS:
+        explanations.append(ATTACK_EXPLANATIONS[prefix])
+    elif category in {"runtime", "ids", "vulnerability", "integrity", "auth", "firewall", "fail2ban", "kernel"}:
+        explanations.append({
+            "runtime": "Runtime: pemantau melihat proses yang berjalan di server dan menandai proses tidak biasa.",
+            "ids": PLAIN_TERMS["ids"],
+            "vulnerability": "Kerentanan: software terpasang mungkin memiliki celah keamanan; periksa nomor CVE, versi terdampak, dan apakah layanan terekspos.",
+            "integrity": PLAIN_TERMS["integrity"],
+            "auth": "Autentikasi: aktivitas login/password/kunci akses.",
+            "firewall": "Firewall: aturan jaringan server yang mengizinkan atau menolak koneksi.",
+            "fail2ban": "fail2ban: tool yang mem-ban IP setelah pola login gagal berulang.",
+            "kernel": "Kernel: inti sistem operasi yang mengatur proses, file, perangkat, dan jaringan.",
+        }[category])
+    if category == "ioc":
+        explanations.extend([PLAIN_TERMS["ioc"], PLAIN_TERMS["threat_intel"]])
+        if str(soc.get("actor") or "").startswith("127."):
+            explanations.append(PLAIN_TERMS["loopback"])
+    if category == "shirudo":
+        explanations.extend([PLAIN_TERMS["lsm"], PLAIN_TERMS["ebpf"]])
+        if "upatch" in str(soc.get("raw") or "").lower():
+            explanations.append(PLAIN_TERMS["upatch"])
+    if category == "audit" or prefix == "audit":
+        explanations.append(PLAIN_TERMS["auditd"])
+        key = syntax.split(":", 1)[1] if ":" in syntax else ""
+        if key in {"ptrace", "bpf", "module_load", "persistence", "ssh_keys", "root_exec", "privilege", "identity", "audit_rules"}:
+            explanations.append({
+                "ptrace": "Ptrace: cara satu proses membaca/mengendalikan proses lain; debugger dapat memakainya secara sah.",
+                "bpf": "BPF: program yang dimuat ke kernel; bisa untuk monitoring sah atau aktivitas tak diinginkan.",
+                "module_load": "Kernel module: driver/kode tambahan yang dimuat langsung ke kernel.",
+                "persistence": "Persistence: mekanisme agar program tetap berjalan setelah reboot, misalnya cron atau systemd.",
+                "ssh_keys": "authorized_keys: daftar kunci publik yang diizinkan login SSH ke akun tersebut.",
+                "root_exec": "Root: akun dengan hak tertinggi pada server.",
+                "privilege": "Sudoers: aturan siapa yang boleh menjalankan perintah sebagai root.",
+                "identity": "passwd/group/shadow: file lokal yang menyimpan akun, grup, dan data autentikasi Linux.",
+                "audit_rules": "Aturan audit: menentukan aktivitas apa yang dicatat; perubahan tak sah bisa mengurangi jejak pemeriksaan.",
+            }[key])
+    if category in {"http", "firewall", "auth"} and str(soc.get("actor") or "").startswith("127."):
+        explanations.append(PLAIN_TERMS["loopback"])
+    if soc.get("event_score") is not None or soc.get("entity_score") is not None:
+        explanations.append(PLAIN_TERMS["score"])
+    return list(dict.fromkeys(explanations))
 
 
 _MD_MAP = {"|": "/", "`": "'", "<": "(", ">": ")", "*": "", "~": "", "#": ""}
@@ -151,43 +242,28 @@ def format_alert_rich(payload: dict) -> str:
             ("Delta", state.get("delta") if state.get("delta") is not None else "-"),
             ("Host", state.get("host") or soc["host"]),
         ]
+    tier_name = {"watch": "Pantau", "verify": "Perlu verifikasi", "incident_page": "Insiden", "auto_block": "Blokir otomatis"}.get(str(soc["tier"]), soc["tier"])
     rows += [
-        ("Pelaku", soc["actor"]),
-        ("Aset", soc["service"]),
-        ("Target", soc["target"]),
+        ("Sumber aktivitas", soc["actor"]),
+        ("Komponen pencatat", soc["service"]),
+        ("Yang dituju/terdampak", soc["target"]),
         ("Waktu", soc["time_wib"]),
-        ("Tier", soc["tier"]),
-        ("Sumber", f"{payload.get('source') or '-'} · {payload.get('surface') or '-'}"),
+        ("Tingkat respons", tier_name),
     ]
-    lines.append("| Field | Nilai |")
+    lines.append("| Bagian | Detail |")
     lines.append("|---|---|")
     for label, value in rows:
-        lines.append(f"| {label} | {_md(value, 160)} |")
-    lines += [
-        "",
-        "**Status**",
-        "",
-        _md(soc["status"], 300),
-        "",
-        "**Dampak**",
-        "",
-        _md(soc["impact"], 300),
-        "",
-        "**Tindakan**",
-        "",
-        _md(soc["action"], 300),
-        "",
-    ]
-    if soc.get("is_audit"):
-        lines.append(f"**Skor** · aturan auditd · keyakinan {_md(soc['confidence'], 40)}")
-    else:
+        lines.append(f"| {label} | {_md(value, 180)} |")
+    lines += ["", "**Penjelasan singkat**", ""]
+    lines.extend(f"- {_md(item, 260)}" for item in _plain_context(soc, payload))
+    lines += ["", "**Yang teramati**", "", _md(soc.get("what") or soc.get("status") or "-", 420), ""]
+    lines += ["**Dampak yang mungkin**", "", _md(soc["impact"], 380), ""]
+    lines += ["**Langkah yang disarankan**", "", _md(soc["action"], 380), ""]
+    if soc.get("event_score") is not None or soc.get("entity_score") is not None:
         event_score = "-" if soc.get("event_score") is None else soc["event_score"]
         entity_score = "-" if soc.get("entity_score") is None else soc["entity_score"]
-        lines.append(
-            f"**Skor** · event {_md(event_score, 20)} · entity {_md(entity_score, 20)}"
-            f" · keyakinan {_md(soc['confidence'], 40)}"
-        )
-    lines += ["", "<details>", "<summary>Raw log</summary>", "", "```", _md(soc.get("raw") or "-", 650), "```", "", "</details>"]
+        lines += ["**Skor model (bukan persen/probabilitas)**", "", f"event {_md(event_score, 20)} · entity {_md(entity_score, 20)}. Skor membantu Alderson menaikkan alert; lihat bukti di atas untuk memastikan dampak nyata.", ""]
+    lines += ["<details>", "<summary>Raw log (detail teknis)</summary>", "", "```", _md(soc.get("raw") or "-", 650), "```", "", "</details>"]
     return "\n".join(lines)[:30000]
 
 
