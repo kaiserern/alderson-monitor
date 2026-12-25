@@ -191,6 +191,17 @@ def parse_docker_log(line: str):
     return raw, str(obj.get("time") or "")
 
 
+def should_skip_docker_line(container: str, line: str) -> bool:
+    """Drop repetitive OpenSearch Java stack frames from the Wazuh indexer stream.
+
+    Keep exception headers and WARN/ERROR summaries; stack frames only add
+    hundreds of near-duplicate scoring calls during SearchBackpressure bursts.
+    """
+    if container != "single-node-wazuh.indexer":
+        return False
+    return bool(re.match(r"^\s+at org\.opensearch\.", line))
+
+
 def docker_container_name(cid: str) -> str:
     cfg = Path("/var/lib/docker/containers") / cid / "config.v2.json"
     try:
@@ -443,7 +454,7 @@ class FileTailer(threading.Thread):
 
     def _emit_docker_line(self, desc: dict, line: str, ts: float | None = None) -> None:
         raw, _ = parse_docker_log(line)
-        if not raw:
+        if not raw or should_skip_docker_line(str(desc.get("container") or ""), raw):
             return
         now = ts or time.time()
         cls = classify(raw, desc["source"], kind="docker", container=desc.get("container", ""))
