@@ -24,7 +24,9 @@ def create_or_attach_case(conn: sqlite3.Connection, alert_id: int) -> int:
         return int(alert["case_id"])
     now = time.time()
     entity = str(alert["entity_id"] or "unknown")
-    current = conn.execute(
+    cur = conn.cursor()
+    cur.row_factory = sqlite3.Row
+    current = cur.execute(
         "SELECT id, status FROM cases WHERE entity_id=? AND status IN ('open','ack','snoozed') "
         "ORDER BY updated_ts DESC LIMIT 1",
         (entity,),

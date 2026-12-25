@@ -63,6 +63,9 @@ class Scorer(threading.Thread):
                 decision = self._post(payload)
                 if not isinstance(decision, dict) or "tier" not in decision:
                     raise RuntimeError("unexpected sidecar response")
+                if self.errors.get("last"):
+                    # Sidecar answered again: the last error is history, not current state.
+                    self.errors["last"] = ""
                 self.out_q.put(
                     {
                         "event": event,

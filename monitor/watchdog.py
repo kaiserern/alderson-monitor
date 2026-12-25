@@ -98,7 +98,7 @@ def collect_checks(cfg: dict, previous_state: dict) -> dict:
     if error_delta >= sidecar_delta_limit:
         checks.append(f"sidecar/model error naik +{error_delta} (total {sidecar_errors})")
     sidecar_last_error = str(meta.get("sidecar_last_error") or "")
-    if sidecar_last_error:
+    if sidecar_last_error and not sidecar_ok:
         checks.append(f"sidecar error: {sidecar_last_error[:160]}")
     details["sidecar_ok"] = sidecar_ok
     details["sidecar_errors"] = sidecar_errors

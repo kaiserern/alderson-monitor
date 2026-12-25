@@ -16,6 +16,16 @@ class DockerNoiseFilterTests(unittest.TestCase):
             )
         )
 
+    def test_skips_wrapped_docker_json_stack_trace(self):
+        import json
+
+        wrapped = json.dumps({
+            "log": "            at org.opensearch.action.search.TransportSearchAction.execute(TransportSearchAction.java:42)\\n",
+            "time": "2026-12-25T08:47:35.044Z",
+            "stream": "stderr",
+        })
+        self.assertTrue(should_skip_docker_line("single-node-wazuh.indexer", wrapped))
+
     def test_keeps_wazuh_indexer_exception_summary(self):
         self.assertFalse(
             should_skip_docker_line(

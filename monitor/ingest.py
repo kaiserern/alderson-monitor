@@ -196,10 +196,13 @@ def should_skip_docker_line(container: str, line: str) -> bool:
 
     Keep exception headers and WARN/ERROR summaries; stack frames only add
     hundreds of near-duplicate scoring calls during SearchBackpressure bursts.
+    Docker JSON log entries wrap the message, so inspect the parsed line too.
     """
     if container != "single-node-wazuh.indexer":
         return False
-    return bool(re.match(r"^\s+at org\.opensearch\.", line))
+    raw, _ = parse_docker_log(line)
+    candidate = raw or line
+    return bool(re.match(r"^\s+at org\.opensearch\.", candidate))
 
 
 def docker_container_name(cid: str) -> str:
@@ -453,8 +456,10 @@ class FileTailer(threading.Thread):
         )
 
     def _emit_docker_line(self, desc: dict, line: str, ts: float | None = None) -> None:
+        if should_skip_docker_line(str(desc.get("container") or ""), line):
+            return
         raw, _ = parse_docker_log(line)
-        if not raw or should_skip_docker_line(str(desc.get("container") or ""), raw):
+        if not raw:
             return
         now = ts or time.time()
         cls = classify(raw, desc["source"], kind="docker", container=desc.get("container", ""))
