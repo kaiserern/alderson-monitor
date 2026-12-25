@@ -448,7 +448,7 @@ function shortEntity(e){
   return e.length > 44 ? e.slice(0, 41) + '...' : e;
 }
 function catLabel(c){
-  return ({http:'HTTP', auth:'Auth', firewall:'Firewall', kernel:'Kernel', audit:'Audit host', fail2ban:'Fail2ban', service:'Service', hermes:'Hermes', docker:'Docker', runtime:'Runtime', ids:'Network flow', vulnerability:'Vulnerability', integrity:'File integrity', correlation:'Correlation', ioc:'Threat intel'})[c] || c;
+  return ({http:'HTTP', auth:'Auth', firewall:'Firewall', kernel:'Kernel', audit:'Audit host', fail2ban:'Fail2ban', service:'Service', hermes:'Hermes', docker:'Docker', runtime:'Runtime', ids:'Network flow', vulnerability:'Vulnerability', integrity:'File integrity', shirudo:'Shirudo LSM', correlation:'Correlation', ioc:'Threat intel'})[c] || c;
 }
 function showNotice(msg){
   const n = $('notice');
@@ -556,7 +556,7 @@ function renderOverview(data){
 
   const cats = data.categories || [];
   const catMap = Object.fromEntries(cats.map(x => [x.category, x.events]));
-  const catOrder = ['http','auth','firewall','kernel','audit','fail2ban','runtime','ids','vulnerability','integrity','correlation','ioc'];
+  const catOrder = ['http','auth','firewall','kernel','audit','fail2ban','runtime','ids','vulnerability','integrity','shirudo','correlation','ioc'];
   $('categoryGrid').innerHTML = catOrder.map(c => `<div class="cat-row"><div class="cat-name"><span class="dot" style="background:${c==='http'?'var(--http)':'var(--muted)'}"></span>${esc(catLabel(c))}</div><div class="cat-val">${fmtNum(catMap[c] || 0)}</div></div>`).join('');
   const surfs = data.surfaces || [];
   $('surfaceLine').innerHTML = surfs.length ? surfs.map(s => `<span><b>${esc(s.surface)}</b> ${fmtNum(s.events)}</span>`).join('') : '<span>belum ada event security pada window ini</span>';

@@ -1,0 +1,12 @@
+[Unit]
+Description=Alderson shirudo LSM status timer
+
+[Timer]
+OnBootSec=1min
+OnCalendar=*:0/2
+AccuracySec=15s
+Persistent=true
+Unit=alderson-shirudo.service
+
+[Install]
+WantedBy=timers.target

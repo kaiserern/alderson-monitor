@@ -17,7 +17,7 @@ The monitor is plain Python 3 with no third-party runtime dependencies. The heav
 | Alert lifecycle | Ack, snooze, false-positive, resolve, and reopen actions from the dashboard or Telegram inline buttons; dedupe remembers ack/false-positive state; cases group related alerts with notes and status |
 | Correlation and intelligence | Multi-stage rules (probe 404 to exploit 200, SSH failures to login success, persistence change to suspicious process), entity timeline, IOC feed cache for IPs, baseline and allowlist hooks |
 | Response playbook | Temporary nftables blocks with TTL, IPv4 global-address validation, host-IP and config whitelist protection, dry-run mode, and an audit log of every block/unblock action |
-| Telemetry layers | Journald and file log collector, AUDITD rules, runtime process monitoring, eBPF outbound-flow monitoring via bpftrace, AIDE file integrity checks, weekly Trivy filesystem scans, Docker log collection, Hermes log collection |
+| Telemetry layers | Journald and file log collector, AUDITD rules, runtime process monitoring, eBPF outbound-flow monitoring via bpftrace, AIDE file integrity checks, weekly Trivy filesystem scans, shirudo LSM status checks, Docker log collection, Hermes log collection |
 | Operations | Live dashboard, Prometheus text metrics, SLO view, CSV/JSON alert export, SQLite retention pruning, daily SOC report, timestamped GZip SQLite backups, systemd hardening for every service |
 
 ## Architecture
@@ -25,10 +25,11 @@ The monitor is plain Python 3 with no third-party runtime dependencies. The heav
 ```text
 host logs / journald / Docker / Hermes logs
         |
-        +--> AUDITD rules ------------------------------+
+        +--> AUDITD rules ------------------------------+--> collector
         +--> runtime process monitor --> runtime.log --+
-        +--> eBPF flow monitor (bpftrace) -> ids.log ---+--> collector
-        +--> AIDE integrity check ------> integrity.log |      |
+        +--> eBPF flow monitor (bpftrace) -> ids.log ---+
+        +--> AIDE integrity check ------> integrity.log |
+        +--> shirudo LSM status -------> shirudo.log --+
         +--> Trivy vulnerability scan ---> vuln.log ----+      v
                                                                Alderson sidecar :8097
                                                                       |
@@ -181,7 +182,7 @@ sudo systemctl enable --now alderson.service alderson-collector.service \
   alderson-dashboard.service alderson-flow-monitor.service \
   alderson-runtime-monitor.service
 sudo systemctl enable --now alderson-watchdog.timer alderson-integrity.timer \
-  alderson-vuln.timer alderson-daily-report.timer alderson-backup.timer
+  alderson-shirudo.timer alderson-vuln.timer alderson-daily-report.timer alderson-backup.timer
 ```
 
 The first vulnerability scan runs on its timer; you can run it once manually:
@@ -209,6 +210,7 @@ Open the HTTPS URL and sign in with the account configured in `dashboard-auth.en
 | `alderson-runtime-monitor.service` | Suspicious process detection from `/proc` |
 | `alderson-watchdog.timer` | Coverage drift and dead-man checks every 60 seconds |
 | `alderson-integrity.timer` | AIDE check every 15 minutes |
+| `alderson-shirudo.timer` | shirudo LSM status check every 2 minutes |
 | `alderson-vuln.timer` | Weekly Trivy filesystem scan |
 | `alderson-daily-report.timer` | Daily SOC summary |
 | `alderson-backup.timer` | Daily GZip SQLite backup with retention |
@@ -217,7 +219,7 @@ Open the HTTPS URL and sign in with the account configured in `dashboard-auth.en
 
 Alerts are deduplicated by tier, category, surface, entity, and syntax evidence. An ack or false-positive action is remembered for the same dedupe key so the same noisy signal does not page again during its cooldown.
 
-Telegram alerts carry inline actions for ack, one-hour snooze, false positive, and a temporary block where the entity is a valid public IPv4 address. The dashboard exposes the same lifecycle, case notes, timeline, and playbook controls. Playbook blocks use a dedicated nftables set with a timeout, default to a 300-second TTL, reject private/non-global addresses and host-owned or whitelisted addresses, and record every action and error in SQLite. The example config ships with `dry_run: true`; set it to `false` only after testing on a host where nftables is available.
+Telegram alerts carry inline actions for ack, one-hour snooze, false positive, and a temporary block where the entity is a valid public IPv4 address. Alert messages are sent as Bot API 10.1 rich messages (native tables, headings, collapsible raw log) with automatic fallback to HTML then plain text; shirudo LSM alerts render in their own separated `Shirudo LSM` section with a verdict and LSM state table. The dashboard exposes the same lifecycle, case notes, timeline, and playbook controls. Playbook blocks use a dedicated nftables set with a timeout, default to a 300-second TTL, reject private/non-global addresses and host-owned or whitelisted addresses, and record every action and error in SQLite. The example config ships with `dry_run: true`; set it to `false` only after testing on a host where nftables is available.
 
 ## Dashboard API
 

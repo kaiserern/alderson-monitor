@@ -41,7 +41,7 @@ from telegram_actions import TelegramActionListener
 
 VERSION = "2.0"
 
-TELEMETRY_CATEGORIES = {"runtime", "ids", "vulnerability", "integrity"}
+TELEMETRY_CATEGORIES = {"runtime", "ids", "vulnerability", "integrity", "shirudo"}
 
 AUDIT_ALERT_KEYS = {
     "identity",
@@ -405,9 +405,10 @@ def main() -> int:
                         "ids": "network_ids",
                         "vulnerability": "vuln_scan",
                         "integrity": "file_integrity",
+                        "shirudo": "kernel_lsm",
                     }.get(category, surface)
                     text = raw_safe
-                    for prefix in ("RUNTIME_EVENT ", "IDS_EVENT ", "VULN_EVENT ", "AIDE_EVENT "):
+                    for prefix in ("RUNTIME_EVENT ", "IDS_EVENT ", "VULN_EVENT ", "AIDE_EVENT ", "SHIRUDO_EVENT "):
                         if text.startswith(prefix):
                             text = text[len(prefix) :]
                             break
@@ -424,6 +425,9 @@ def main() -> int:
                     elif category == "vulnerability":
                         detail = str(tdata.get("cve") or tdata.get("id") or "finding")[:100]
                         syntax_evidence = f"vulnerability:{detail}"[:200]
+                    elif category == "shirudo":
+                        detail = str(tdata.get("detail") or tdata.get("kind") or "status")[:100]
+                        syntax_evidence = f"shirudo:{detail}"[:200]
                     else:
                         detail = str(tdata.get("change") or "changed")[:100]
                         syntax_evidence = f"integrity:{detail}"[:200]

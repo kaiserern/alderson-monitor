@@ -11,7 +11,7 @@ from pathlib import Path
 
 SECURITY_CATEGORIES = {
     "http", "auth", "firewall", "kernel", "audit", "fail2ban",
-    "runtime", "ids", "vulnerability", "integrity", "correlation", "ioc",
+    "runtime", "ids", "vulnerability", "integrity", "shirudo", "correlation", "ioc",
 }
 GROUPABLE_CATEGORIES = {"service", "app", "hermes", "docker", "audit"}
 
@@ -141,11 +141,12 @@ def classify(
     is_ids = "soc-telemetry/ids" in path or "soc-telemetry/suricata" in path
     is_vuln = "soc-telemetry/vuln" in path or "soc-telemetry/trivy" in path
     is_integrity = "soc-telemetry/integrity" in path or "soc-telemetry/aide" in path
+    is_shirudo = "soc-telemetry/shirudo" in path or low.startswith("shirudo_event ")
 
     telemetry = {}
-    if is_runtime or is_ids or is_vuln or is_integrity:
+    if is_runtime or is_ids or is_vuln or is_integrity or is_shirudo:
         text = raw or ""
-        for prefix in ("RUNTIME_EVENT ", "IDS_EVENT ", "VULN_EVENT ", "AIDE_EVENT "):
+        for prefix in ("RUNTIME_EVENT ", "IDS_EVENT ", "VULN_EVENT ", "AIDE_EVENT ", "SHIRUDO_EVENT "):
             if text.startswith(prefix):
                 text = text[len(prefix) :]
                 break
@@ -169,6 +170,8 @@ def classify(
         category, surface = "vulnerability", "vuln_scan"
     elif is_integrity:
         category, surface = "integrity", "file_integrity"
+    elif is_shirudo:
+        category, surface = "shirudo", "kernel_lsm"
     elif is_audit:
         category, surface = "audit", "host_audit"
     elif is_http:
@@ -225,6 +228,8 @@ def classify(
         entity = str(telemetry.get("target") or "vuln") + ":" + str(telemetry.get("cve") or telemetry.get("id") or "finding")
     elif category == "integrity":
         entity = f"file:{telemetry.get('path') or telemetry.get('entry') or 'changed'}"
+    elif category == "shirudo":
+        entity = f"shirudo:{telemetry.get('host') or 'host'}"
     elif category == "kernel":
         entity = ip or "kernel"
     elif category == "docker":

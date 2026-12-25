@@ -253,6 +253,8 @@ def _service_label(payload: dict, raw: str) -> str:
     source = str(payload.get("source") or "unknown")
     if source == "correlation" or payload.get("category") == "correlation":
         return "Alderson correlation engine"
+    if "shirudo" in source:
+        return "kernel LSM (shirudo)"
     if source.startswith("docker:"):
         return f"container {source.split(':', 1)[1]}"
     if source.startswith("app:"):
@@ -303,6 +305,8 @@ def _severity(tier: str, syntax: str, event_score, entity_score) -> str:
         return "HIGH" if rule == "scan_burst" else "CRITICAL"
     if prefix in {"ioc", "ids", "runtime", "vulnerability", "integrity"}:
         return "HIGH"
+    if prefix == "shirudo":
+        return "CRITICAL" if syntax.startswith(("shirudo:tamper", "shirudo:integrity")) else "HIGH"
     if prefix in {"cmdi", "ssti_jndi", "xxe", "ssrf"}:
         return "CRITICAL"
     if syntax:
@@ -320,7 +324,7 @@ def _severity(tier: str, syntax: str, event_score, entity_score) -> str:
 
 def _telemetry_json(raw: str) -> dict:
     text = str(raw or "")
-    for prefix in ("RUNTIME_EVENT ", "IDS_EVENT ", "VULN_EVENT ", "AIDE_EVENT ", "IOC_EVENT "):
+    for prefix in ("RUNTIME_EVENT ", "IDS_EVENT ", "VULN_EVENT ", "AIDE_EVENT ", "IOC_EVENT ", "SHIRUDO_EVENT "):
         if text.startswith(prefix):
             text = text[len(prefix) :]
             break
@@ -354,6 +358,21 @@ def _title(payload: dict, http: dict) -> str:
             return f"Kerentanan: {data.get('cve') or data.get('id') or 'paket rentan'}"
         data = _telemetry_json(str(payload.get("raw") or ""))
         return f"Integrity file berubah: {data.get('change') or 'perubahan'}"
+    if syntax.startswith("shirudo:"):
+        data = _telemetry_json(str(payload.get("raw") or ""))
+        kind = str(data.get("kind") or "status")
+        detail = str(data.get("detail") or data.get("verdict") or "status")
+        if kind == "verdict":
+            return f"Shirudo LSM: status {detail}"
+        if kind == "tamper":
+            return f"Shirudo LSM: tamper attempt {detail.split(':', 1)[-1]} +{data.get('delta') or 1}"
+        if kind == "integrity":
+            return f"Shirudo LSM: integrity attempt {detail.split(':', 1)[-1]} +{data.get('delta') or 1}"
+        if kind == "upatch":
+            return f"Shirudo LSM: upatch berubah ({detail})"
+        if kind == "condition":
+            return f"Shirudo LSM: kondisi {detail}"
+        return f"Shirudo LSM: {detail}"
     if syntax:
         if syntax in SYNTAX_TITLES:
             return SYNTAX_TITLES[syntax]
@@ -467,7 +486,7 @@ def _observed(payload: dict, raw: str, http: dict) -> dict:
         else:
             status = f"IOC {indicator} cocok dengan {feed}."
         return {"actor": actor, "target": f"IOC {indicator}", "status": status}
-    if category in ("runtime", "ids", "vulnerability", "integrity"):
+    if category in ("runtime", "ids", "vulnerability", "integrity", "shirudo"):
         data = _telemetry_json(raw)
         if category == "runtime":
             actor = str(data.get("user") or data.get("uid") or "?")
@@ -498,6 +517,22 @@ def _observed(payload: dict, raw: str, http: dict) -> dict:
             target = f"change={data.get('change') or '?'}"
             status = _short(data.get("summary") or raw, 240)
             return {"actor": actor, "target": target, "status": status}
+        if category == "shirudo":
+            verdict = str(data.get("verdict") or "-")
+            host = str(data.get("host") or socket.gethostname())
+            lsm = "attached" if data.get("lsm_attached") else "tidak attached"
+            kind = str(data.get("kind") or "event")
+            detail = str(data.get("detail") or verdict)
+            parts = [f"shirudo status {verdict} di host {host} (LSM {lsm}); event {kind}: {detail}"]
+            if data.get("delta"):
+                parts.append(f"delta +{data.get('delta')}")
+            if data.get("reason"):
+                parts.append(f"alasan: {_short(str(data.get('reason') or ''), 140)}")
+            return {
+                "actor": f"shirudo:{host}",
+                "target": f"kernel LSM ({host})",
+                "status": _short("; ".join(parts), 260),
+            }
     m = AUTH_FAIL_RE.search(raw)
     if m:
         return {
@@ -591,6 +626,19 @@ def _impact(payload: dict, http: dict) -> str:
         return "Paket/container memakai versi rentan; kelemahan ini bisa dieksploitasi jika layanannya terekspos."
     if category == "integrity":
         return "File yang dipantau berubah di luar jendela perubahan yang diketahui; bisa berarti modifikasi biner/config atau aktivitas penyerang."
+    if category == "shirudo":
+        data = _telemetry_json(str(payload.get("raw") or ""))
+        kind = str(data.get("kind") or "")
+        verdict = str(data.get("verdict") or "")
+        if kind in ("tamper", "integrity"):
+            return "Ada upaya mengubah/memuat upatch atau image shirudo di luar rantai tepercaya; enforcement LSM bisa dimatikan atau kode tak bertanda tangan dimuat."
+        if kind == "unavailable":
+            return "Sensor shirudo tidak bisa dihubungi atau di-parse, jadi status enforcement LSM di host ini tidak terpantau."
+        if verdict == "lsm-off":
+            return "LSM eBPF shirudo tidak ter-attach ke kernel; enforcement dan verifikasi upatch mati, jadi perubahan kernel/upatch tidak terkunci di host ini."
+        if verdict == "tampered":
+            return "Shirudo mendeteksi image/upatch tidak cocok dengan rantai tanda tangan; integritas kernel-level tidak lagi bisa dipercaya."
+        return f"Shirudo melaporkan status {verdict or 'unknown'}; enforcement LSM perlu diverifikasi."
     if category == "ioc":
         return "Aktor/domain cocok threat-intel; verifikasi apakah request/koneksi berhasil dan apakah ada data yang keluar."
     if category == "fail2ban":
@@ -628,6 +676,14 @@ def _action(payload: dict, http: dict, actor: str) -> str:
         return "Jadwalkan upgrade paket/image ke versi fixed; batasi eksposur layanan sampai patch terpasang."
     if category == "integrity":
         return "Bandingkan file dengan baseline/paket resmi, pulihkan bila tak sah, dan cari proses yang mengubahnya."
+    if category == "shirudo":
+        data = _telemetry_json(str(payload.get("raw") or ""))
+        kind = str(data.get("kind") or "")
+        if kind in ("tamper", "integrity"):
+            return "Jalankan `shirudo status --json`, periksa upatches_loaded dan eventlog; pulihkan image tepercaya, revoke cert bila perlu, audit akses root/loader."
+        if kind == "unavailable":
+            return "Cek `shirudo version` dan service pemantau; pastikan binary/OpenSSL 3.5 utuh lalu jalankan `shirudo status --json` lagi."
+        return "Verifikasi `shirudo status --json`; attach LSM pada host target (kernel bpf-next dengan signed-loader ABI) atau cek kenapa LSM lepas, lalu monitor perubahan status."
     if prefix in SYNTAX_ACTION:
         action = SYNTAX_ACTION[prefix]
         if _is_public_ip(actor):

@@ -35,7 +35,7 @@ from soc import describe_alert
 
 SECURITY_SQL = (
     "('http','auth','firewall','kernel','audit','fail2ban',"
-    "'runtime','ids','vulnerability','integrity','correlation','ioc')"
+    "'runtime','ids','vulnerability','integrity','shirudo','correlation','ioc')"
 )
 INDEX_PATH = "/opt/alderson/monitor/static/index.html"
 LOGIN_PATH = "/opt/alderson/monitor/static/login.html"
@@ -382,6 +382,7 @@ def build_coverage(db_path: str) -> dict:
         ("runtime", "Runtime proses", "file:soc-telemetry/runtime.log"),
         ("vulnerability", "Vulnerability scan", "file:soc-telemetry/vuln.log"),
         ("integrity", "File integrity (AIDE)", "file:soc-telemetry/integrity.log"),
+        ("shirudo", "Shirudo LSM", "file:soc-telemetry/shirudo.log"),
     )
     for layer_id, label, source in telemetry:
         ok = by_source.get(source, 0) == 1

@@ -106,6 +106,129 @@ def format_alert_plain(payload: dict) -> str:
     return "\n".join(lines)[:3900]
 
 
+_MD_MAP = {"|": "/", "`": "'", "<": "(", ">": ")", "*": "", "~": "", "#": ""}
+
+
+def _md(value, limit: int = 300) -> str:
+    text = " ".join(str(value if value is not None else "-").split())
+    if len(text) > limit:
+        text = text[: limit - 1] + "…"
+    for bad, good in _MD_MAP.items():
+        text = text.replace(bad, good)
+    return text or "-"
+
+
+def format_alert_rich(payload: dict) -> str:
+    """Bot API 10.1 Rich Message markdown (tables, headings, collapsible raw log).
+
+    Shirudo LSM alerts are rendered as their own separated section (heading plus
+    state table) so they do not blend into the generic Alderson alert layout.
+    """
+    soc = describe_alert(payload)
+    category = str(payload.get("category") or soc.get("category") or "")
+    syntax = str(soc.get("syntax") or "")
+    is_shirudo = category == "shirudo" or syntax.startswith("shirudo:")
+    lines: list[str] = []
+    lines += ["## Shirudo LSM", ""] if is_shirudo else ["## Alert Alderson", ""]
+    lines.append(f"### [{_md(soc['severity'], 20)}] {_md(soc['title'], 140)}")
+    lines.append("")
+    rows: list[tuple[str, str]] = []
+    if is_shirudo:
+        state: dict = {}
+        raw_text = str(payload.get("raw") or "")
+        if raw_text.startswith("SHIRUDO_EVENT "):
+            raw_text = raw_text[len("SHIRUDO_EVENT ") :]
+        try:
+            parsed = json.loads(raw_text)
+            if isinstance(parsed, dict):
+                state = parsed
+        except Exception:
+            state = {}
+        rows += [
+            ("Verdict", state.get("verdict") or "-"),
+            ("LSM attached", "ya" if state.get("lsm_attached") else "tidak"),
+            ("Event", state.get("kind") or "-"),
+            ("Delta", state.get("delta") if state.get("delta") is not None else "-"),
+            ("Host", state.get("host") or soc["host"]),
+        ]
+    rows += [
+        ("Pelaku", soc["actor"]),
+        ("Aset", soc["service"]),
+        ("Target", soc["target"]),
+        ("Waktu", soc["time_wib"]),
+        ("Tier", soc["tier"]),
+        ("Sumber", f"{payload.get('source') or '-'} · {payload.get('surface') or '-'}"),
+    ]
+    lines.append("| Field | Nilai |")
+    lines.append("|---|---|")
+    for label, value in rows:
+        lines.append(f"| {label} | {_md(value, 160)} |")
+    lines += [
+        "",
+        "**Status**",
+        "",
+        _md(soc["status"], 300),
+        "",
+        "**Dampak**",
+        "",
+        _md(soc["impact"], 300),
+        "",
+        "**Tindakan**",
+        "",
+        _md(soc["action"], 300),
+        "",
+    ]
+    if soc.get("is_audit"):
+        lines.append(f"**Skor** · aturan auditd · keyakinan {_md(soc['confidence'], 40)}")
+    else:
+        event_score = "-" if soc.get("event_score") is None else soc["event_score"]
+        entity_score = "-" if soc.get("entity_score") is None else soc["entity_score"]
+        lines.append(
+            f"**Skor** · event {_md(event_score, 20)} · entity {_md(entity_score, 20)}"
+            f" · keyakinan {_md(soc['confidence'], 40)}"
+        )
+    lines += ["", "<details>", "<summary>Raw log</summary>", "", "```", _md(soc.get("raw") or "-", 650), "```", "", "</details>"]
+    return "\n".join(lines)[:30000]
+
+
+def send_telegram_rich(
+    token: str,
+    chat_id: str,
+    markdown: str,
+    timeout: int = 12,
+    reply_markup: dict | None = None,
+) -> dict:
+    """Send a Bot API 10.1 rich message (native tables, details, inline keyboard)."""
+    if not token or not chat_id:
+        return {"ok": False, "error": "telegram token or chat id missing"}
+    payload = {"chat_id": chat_id, "rich_message": {"markdown": markdown}}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/sendRichMessage",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = resp.read().decode("utf-8", "replace")
+            parsed = json.loads(body)
+            if parsed.get("ok"):
+                return {"ok": True, "message_id": (parsed.get("result") or {}).get("message_id")}
+            return {"ok": False, "error": f"telegram returned ok=false (HTTP {resp.status})"}
+    except urllib.error.HTTPError as exc:
+        try:
+            body = exc.read().decode("utf-8", "replace")[:240]
+        except Exception:
+            body = ""
+        return {"ok": False, "error": f"HTTP {exc.code}: {body}"}
+    except urllib.error.URLError as exc:
+        return {"ok": False, "error": f"URLError: {exc.reason}"}
+    except Exception as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}"}
+
+
 def alert_keyboard(payload: dict) -> dict:
     alert_id = payload.get("alert_id")
     if alert_id is None:
@@ -190,11 +313,21 @@ class TelegramSender(threading.Thread):
             if not self.token or not self.chat_id:
                 self._report(alert_id, False, None, "telegram credentials missing")
                 continue
-            text = format_alert(payload)
             markup = alert_keyboard(payload)
-            result = send_telegram_message(
-                self.token, self.chat_id, text, parse_mode="HTML", reply_markup=markup or None
+            result = send_telegram_rich(
+                self.token, self.chat_id, format_alert_rich(payload), reply_markup=markup or None
             )
+            if not result.get("ok"):
+                self.log(
+                    f"telegram rich rejected ({_clip(result.get('error'), 120)}), retrying as HTML"
+                )
+                result = send_telegram_message(
+                    self.token,
+                    self.chat_id,
+                    format_alert(payload),
+                    parse_mode="HTML",
+                    reply_markup=markup or None,
+                )
             if not result.get("ok") and "HTTP 400" in str(result.get("error") or ""):
                 self.log("telegram HTML rejected, retrying as plain text")
                 result = send_telegram_message(
